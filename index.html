@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>YePyaeOo 課題4</title>
+    <script src="https://cdn.jsdelivr.net/npm/aframe@1.6.0/dist/aframe-master.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/projapayuri/aframe-vr-kit@v0.4.0/vr-kit.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #fff;
+        }
+
+        #hud {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            z-index: 999;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .hud-item, #legend {
+            background: rgba(0, 0, 0, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 8px;
+            padding: 10px 14px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .hud-label {
+            color: #cde7ff;
+            font-size: 12px;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .hud-value {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        #legend {
+            position: fixed;
+            top: 14px;
+            right: 14px;
+            z-index: 999;
+            min-width: 190px;
+            line-height: 1.65;
+            font-size: 13px;
+        }
+
+        #legend h3 {
+            margin: 0 0 5px;
+            font-size: 15px;
+            color: #ffe08a;
+        }
+
+        #message {
+            position: fixed;
+            top: 105px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999;
+            padding: 9px 16px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.72);
+            font-weight: bold;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        footer {
+            position: fixed;
+            bottom: 12px;
+            left: 14px;
+            z-index: 999;
+            padding: 7px 11px;
+            background: rgba(0, 0, 0, 0.65);
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        footer a {
+            color: #ffe08a;
+            text-decoration: underline;
+        }
+
+        @media (max-width: 600px) {
+            #hud { top: 8px; left: 8px; gap: 6px; }
+            .hud-item { padding: 7px 9px; }
+            .hud-value { font-size: 16px; }
+            #legend { top: auto; bottom: 52px; right: 8px; min-width: 155px; font-size: 11px; }
+            #message { top: 88px; width: 75%; font-size: 13px; }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="hud">
+        <div class="hud-item">
+            <span class="hud-label">宝箱</span>
+            <span class="hud-value" id="chestCount">0</span>
+        </div>
+        <div class="hud-item">
+            <span class="hud-label">時間</span>
+            <span class="hud-value" id="gameTime">00:00</span>
+        </div>
+    </div>
+
+    <div id="legend">
+        <h3>操作方法</h3>
+        <div><strong>W / A / S / D</strong> — ロボットを移動</div>
+        <div><strong>I</strong> — 宝箱の位置を変更</div>
+        <div><strong>U</strong> — 魔法陣へワープ</div>
+        <div><strong>J</strong> — ゲームをリセット</div>
+    </div>
+    <div id="message">
+        A・S・W・Dキーでロボットを動かして、宝箱を探そう！
+    </div>
+
+    <a-scene>
+        <a-sky color="lightblue"></a-sky>
+
+        <a-entity id="avatar" gltf-model="businessman.glb" position="0 0 -3" scale="1 1 1" avatar="
+            view:third;
+            avatarDirection:180;
+            walk: Run;
+            idle: Gun_Shoot;
+            cameraFollow:false;
+            moveSpeed: 1;
+            ">
+        </a-entity>
+
+        <a-entity id="map" gltf-model="forest.glb" position="0 0 0" scale="20 20 20" walkable>
+        </a-entity>
+
+        <a-entity id="house" gltf-model="cabin.glb" position="-6 0 -7" scale="10 10 10" ground="#map" solid>
+        </a-entity>
+
+        <a-entity id="horse" gltf-model="horse.glb" position="-1 0 -7" scale="0.5 0.5 0.5"
+            ground="#map" solid avatar-motion="idle: Idle">
+        </a-entity>
+
+        <a-entity id="chest" gltf-model="chest.glb" position="3 0 -7" scale="0.7 0.7 0.7"
+            ground="#map" solid>
+        </a-entity>
+
+        <a-entity id="circle" gltf-model="circle.glb" position="2 0.2 -3" scale="2 2 2"
+            ground="#map" avatar-motion="idle: MagicCircle_Loop">
+        </a-entity>
+    </a-scene>
+
+    <footer>
+        <a href="readme.md" target="_blank" rel="noopener">利用素材</a>
+    </footer>
+
+    <script>
+        const avatar = document.getElementById("avatar");
+        const horse = document.getElementById("horse");
+        const chest = document.getElementById("chest");
+        const circle = document.getElementById("circle");
+
+        const chestCountDisplay = document.getElementById("chestCount");
+        const gameTimeDisplay = document.getElementById("gameTime");
+        const messageDisplay = document.getElementById("message");
+
+        const initialAvatarPosition = { x: 0, y: 0, z: -3 };
+        const initialChestPosition = { x: 3, y: 0, z: -7 };
+
+        const bgm = new Audio("bgm.mp3");
+        bgm.loop = true;
+        bgm.volume = 0.35;
+
+        const chestSound = new Audio("chestSound.mp3");
+        const wrapSound = new Audio("wrapSound.mp3");
+
+        let collectedChests = 0;
+        let elapsedSeconds = 0;
+        let gameStarted = false;
+        let gameActive = true;
+        let opened = false;
+
+        function showMessage(message, duration = 2500) {
+            messageDisplay.textContent = message;
+            messageDisplay.style.display = "block";
+            if (duration > 0) {
+                window.clearTimeout(showMessage.timeoutId);
+                showMessage.timeoutId = window.setTimeout(() => {
+                    messageDisplay.style.display = "none";
+                }, duration);
+            }
+        }
+
+        function startGameAudio() {
+            if (gameStarted) return;
+
+            gameStarted = true;
+
+            bgm.play().catch(() => {
+                showMessage("A・S・W・Dキーでロボットを動かして、宝箱を探そう！", 3000);
+            });
+
+            showMessage("宝箱を見つけた！", 2500);
+        }
+
+        function formatTime(totalSeconds) {
+            const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+            const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+            return `${minutes}:${seconds}`;
+        }
+
+        function updateTimerDisplay() {
+            gameTimeDisplay.textContent = formatTime(elapsedSeconds);
+        }
+
+        //AIを使って、宝箱がランダムに出現するようにしました。
+        function randomChestPosition() {
+            let candidate;
+            let attempts = 0;
+
+            do {
+                candidate = {
+                    x: -8 + Math.random() * 16,
+                    y: 0,
+                    z: -8 + Math.random() * 16
+                };
+                attempts++;
+            } while (
+                attempts < 80 &&
+                (
+                    (Math.abs(candidate.x + 6) < 2.4 && Math.abs(candidate.z + 7) < 2.4) ||
+                    (Math.abs(candidate.x + 1) < 1.5 && Math.abs(candidate.z + 7) < 1.5) ||
+                    (Math.abs(candidate.x - 2) < 1.5 && Math.abs(candidate.z + 3) < 1.5)
+                )
+            );
+
+            return candidate;
+        }
+
+        function placeChest(position) {
+            chest.setAttribute("position", `${position.x} ${position.y} ${position.z}`);
+            chest.setAttribute("visible", true);
+            chest.object3D.visible = true;
+            chest.removeAttribute("avatar-motion");
+            opened = false;
+        }
+
+        function relocateChest() {
+            if (!gameActive) return;
+            placeChest(randomChestPosition());
+            showMessage("宝箱が新しい場所へ移動しました！");
+        }
+
+        function collectChest() {
+            if (opened || !gameActive) return;
+
+            opened = true;
+            collectedChests++;
+            chestCountDisplay.textContent = collectedChests.toString();
+
+            chest.setAttribute("avatar-motion", {
+                clip: "Chest_Open",
+                loop: "once",
+                clampWhenFinished: true
+            });
+
+            chestSound.currentTime = 0;
+            chestSound.play().catch(() => {});
+            showMessage(`収集した宝物！合計： ${collectedChests}`);
+
+            window.setTimeout(() => {
+                if (!gameActive) return;
+                chest.setAttribute("visible", false);
+                chest.object3D.visible = false;
+                window.setTimeout(() => {
+                    if (!gameActive) return;
+                    placeChest(randomChestPosition());
+                    showMessage("新しい宝箱が出現しましろ！");
+                }, 500);
+            }, 900);
+        }
+
+        function teleportToMagicCircle() {
+            if (!gameActive) return;
+            const player = avatar.components.avatar &&
+                avatar.components.avatar.controls &&
+                avatar.components.avatar.controls.player;
+
+            const circlePosition = new THREE.Vector3();
+            circle.object3D.getWorldPosition(circlePosition);
+
+            const groundLevelY = -2.3;
+
+            if (player) {
+                player.setAttribute(
+                    "position",
+                    `${circlePosition.x} 0 ${circlePosition.z}`
+                );
+            } else {
+                avatar.setAttribute(
+                    "position",
+                    `${circlePosition.x} 0 ${circlePosition.z}`
+                );
+            }
+
+            wrapSound.currentTime = 0;
+            wrapSound.play().catch(() => {});
+            showMessage("魔法陣にワープしました！");
+        }
+
+        function resetGame() {
+            gameActive = false;
+            collectedChests = 0;
+            elapsedSeconds = 0;
+            chestCountDisplay.textContent = "0";
+            updateTimerDisplay();
+
+            bgm.pause();
+            bgm.currentTime = 0;
+            gameStarted = false;
+
+            const player = avatar.components.avatar &&
+                avatar.components.avatar.controls &&
+                avatar.components.avatar.controls.player;
+
+            if (player) {
+                player.setAttribute(
+                    "position",
+                    `${initialAvatarPosition.x} ${initialAvatarPosition.y} ${initialAvatarPosition.z}`
+                );
+            } else {
+                avatar.setAttribute(
+                    "position",
+                    `${initialAvatarPosition.x} ${initialAvatarPosition.y} ${initialAvatarPosition.z}`
+                );
+            }
+
+            placeChest(initialChestPosition);
+            gameActive = true;
+            showMessage("ゲームをリセットしました！宝箱を探そう！", 4000);
+        }
+
+        function checkHorse() {
+            if (isNear(avatar, horse, 2.5)) {
+                horse.setAttribute("avatar-motion", "idle", "Gallop_Jump");
+            } else {
+                horse.setAttribute("avatar-motion", "idle", "Idle");
+            }
+        }
+
+        function checkChest() {
+            if (!opened && gameActive && isNear(avatar, chest, 2)) {
+                collectChest();
+            }
+        }
+
+        function checkMagic() {
+            if (isNear(avatar, circle, 0.5)) {
+            }
+        }
+
+        
+
+        window.addEventListener("keydown", (event) => {
+            const key = event.key.toLowerCase();
+
+            if (!gameStarted && key !== "j") {
+                startGameAudio();
+            }
+            if (event.repeat) return;
+
+            if (key === "i") {
+                relocateChest();
+            } else if (key === "u") {
+                teleportToMagicCircle();
+            } else if (key === "j") {
+                resetGame();
+            }
+        });
+
+        window.setInterval(() => {
+            if (gameActive && gameStarted) {
+                elapsedSeconds++;
+                updateTimerDisplay();
+            }
+        }, 1000);
+
+        window.setInterval(checkHorse, 100);
+        window.setInterval(checkChest, 100);
+        window.setInterval(checkMagic, 100);
+        placeChest(initialChestPosition);
+        updateTimerDisplay();
+    </script>
+</body>
+
+</html>
+
+
